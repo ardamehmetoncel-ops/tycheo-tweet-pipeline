@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ ran_at }} — Draft Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <div class="logo"><a href="/"><span class="slash">/</span> Draft Desk</a></div>
+      <div class="meta">
+        run {{ ran_at }} &middot; <span class="prov">{{ name }}.json</span> &middot; read-only
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="nav-link" href="/history">← History</a>
+      <a class="nav-link" href="/">Desk</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  {% if not cards %}
+    <div class="blank">
+      <h2>Empty batch</h2>
+      <p>This run produced no drafts.</p>
+    </div>
+  {% else %}
+  <div class="grid">
+    {% for c in cards %}
+    <div class="card" style="--tier: var(--{{ c.tier }})">
+
+      <!-- Head -->
+      <div class="card-head">
+        <div class="head-top">
+          <div class="avatar">{{ c.name[0] }}</div>
+          <div class="who">
+            <div class="persona-row">
+              <span class="persona-name">{{ c.name }}</span>
+              <span class="tier-chip">{{ c.tier }}</span>
+              {% if c.voice_only %}<span class="voice-chip">voice only</span>{% endif %}
+            </div>
+            {% if c.handle %}<div class="handle-static">@{{ c.handle }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div class="card-divider"></div>
+
+      <!-- Drafts -->
+      <div class="drafts-section">
+        {% for post in c.posts %}
+        {% set parts = post.split('\n---\n') %}
+        <div class="draft-card">
+          {% if parts|length == 2 %}
+            <div class="draft-source">{{ parts[0] }}</div>
+            <div class="draft-text">{{ parts[1] }}</div>
+            <div class="draft-foot">
+              <span class="char-count{% if parts[1]|length > 280 %} over{% endif %}">
+                {{ parts[1]|length }}/280
+              </span>
+              <button class="copy-btn" onclick="copyPost(this)">Copy</button>
+            </div>
+          {% else %}
+            <div class="draft-text">{{ post }}</div>
+            <div class="draft-foot">
+              <span class="char-count{% if post|length > 280 %} over{% endif %}">
+                {{ post|length }}/280
+              </span>
+              <button class="copy-btn" onclick="copyPost(this)">Copy</button>
+            </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function linkifySource(s) {
+  const esc = s.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return esc.replace(/@([A-Za-z0-9_]+) \[(https?:\/\/[^\]]+)\]/g,
+    (_, h, url) =>
+      `<a href="https://x.com/${h}" target="_blank" style="color:var(--accent);text-decoration:none">@${h}</a>` +
+      ` <a href="${url}" target="_blank" style="color:var(--faint);text-decoration:none" title="view tweet">↗</a>`
+  ).replace(/@([A-Za-z0-9_]+)/g,
+    (_, h) => `<a href="https://x.com/${h}" target="_blank" style="color:var(--accent);text-decoration:none">@${h}</a>`
+  );
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.draft-source').forEach(el => {
+    el.innerHTML = linkifySource(el.textContent);
+  });
+});
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+async function copyPost(btn) {
+  const text = btn.closest('.draft-card').querySelector('.draft-text').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch(e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }
+  btn.classList.add('done'); btn.textContent = 'Copied';
+  toast('Copied to clipboard');
+  setTimeout(() => { btn.classList.remove('done'); btn.textContent = 'Copy'; }, 1400);
+}
+</script>
+</body>
+</html>

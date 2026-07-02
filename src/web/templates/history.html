@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History — Draft Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <div class="logo"><a href="/"><span class="slash">/</span> Draft Desk</a></div>
+      <div class="meta">history &middot; {{ runs|length }} saved run{{ '' if runs|length == 1 else 's' }}</div>
+    </div>
+    <div class="header-actions">
+      <a class="nav-link" href="/">← Desk</a>
+    </div>
+  </div>
+</header>
+
+<main class="history-main">
+  {% if not runs %}
+    <div class="blank">
+      <h2>No saved runs yet</h2>
+      <p>Every generate run is saved to data/cache/batches/.</p>
+    </div>
+  {% else %}
+  <div class="page-title">Past runs</div>
+  <div class="page-sub">one page per batch file — nothing here auto-posts</div>
+  <div class="run-list">
+    {% for r in runs %}
+    <a class="run-row" href="/history/{{ r.name }}">
+      <div>
+        <div class="run-when">{{ r.ran_at }}</div>
+        <div class="run-file">{{ r.name }}.json</div>
+      </div>
+      <div class="run-meta">
+        {{ r.personas }} persona{{ '' if r.personas == 1 else 's' }}
+        &middot; {{ r.drafts }} draft{{ '' if r.drafts == 1 else 's' }}
+        <span class="run-arrow">›</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</main>
+
+</body>
+</html>

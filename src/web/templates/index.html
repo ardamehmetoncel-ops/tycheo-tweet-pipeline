@@ -6,340 +6,27 @@
 <title>Draft Desk</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<style>
-:root {
-  --bg:        #080b10;
-  --surface:   #0e1520;
-  --surface-2: #141d2b;
-  --border:    #1d2b3d;
-  --border-2:  #27384f;
-  --text:      #c8d4e0;
-  --muted:     #6b7f96;
-  --faint:     #3a5068;
-  --serious:   #3fb6c9;
-  --middle:    #e8a73c;
-  --degen:     #ff5d8f;
-  --danger:    #f05252;
-  --mono: "IBM Plex Mono", ui-monospace, monospace;
-  --sans: "Space Grotesk", system-ui, sans-serif;
-}
-
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--sans);
-  -webkit-font-smoothing: antialiased;
-  min-height: 100vh;
-}
-
-/* ── Header ── */
-header {
-  position: sticky; top: 0; z-index: 20;
-  background: rgba(8,11,16,.92);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border);
-}
-.header-inner {
-  max-width: 1280px; margin: 0 auto;
-  padding: 16px 24px;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-}
-.logo {
-  font-family: var(--mono); font-size: 13px; font-weight: 600;
-  letter-spacing: .04em; color: var(--text);
-}
-.logo .slash { color: var(--serious); }
-.meta {
-  font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px;
-}
-.meta .prov { color: var(--faint); }
-
-.run-btn {
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
-  letter-spacing: .05em; text-transform: uppercase;
-  color: var(--bg); background: var(--text);
-  border: none; border-radius: 6px;
-  padding: 10px 20px; cursor: pointer;
-  transition: background .15s, transform .08s;
-  white-space: nowrap; flex-shrink: 0;
-}
-.run-btn:hover { background: #fff; }
-.run-btn:active { transform: translateY(1px); }
-.run-btn:disabled { opacity: .45; cursor: wait; }
-
-/* Spectrum rail */
-.spectrum {
-  max-width: 1280px; margin: 0 auto;
-  padding: 0 24px 10px;
-  display: flex; align-items: center; gap: 10px;
-}
-.spectrum-label {
-  font-family: var(--mono); font-size: 9px;
-  letter-spacing: .15em; color: var(--faint);
-}
-.spectrum-bar {
-  flex: 1; height: 1px; opacity: .55;
-  background: linear-gradient(90deg, var(--serious), var(--middle), var(--degen));
-}
-
-/* ── Error ── */
-.err-wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; display: none; }
-.err-wrap.show { display: block; }
-.err-box {
-  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
-  border-radius: 8px; padding: 10px 14px; margin-bottom: 12px;
-  font-family: var(--mono); font-size: 12px; color: #ffd4d4;
-}
-
-/* ── Grid ── */
-main { max-width: 1280px; margin: 0 auto; padding: 24px 24px 80px; }
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 14px;
-  align-items: start;
-}
-
-/* ── Card ── */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  display: flex; flex-direction: column;
-  position: relative;
-  transition: opacity .25s, border-color .25s;
-}
-/* Tier glow — the signature: each persona radiates its tier color from the top */
-.card::before {
-  content: '';
-  position: absolute; top: 0; left: 0; right: 0; height: 90px;
-  background: radial-gradient(ellipse 100% 70px at 50% 0%,
-    color-mix(in srgb, var(--tier) 16%, transparent), transparent);
-  pointer-events: none; z-index: 0;
-}
-.card > * { position: relative; z-index: 1; }
-
-.card.is-skip { opacity: .38; }
-.card.is-skip .drafts-section { pointer-events: none; }
-
-/* ── Card head ── */
-.card-head {
-  padding: 16px 16px 14px;
-  border-top: 1px solid var(--tier);
-}
-.persona-row {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-}
-.persona-name { font-weight: 600; font-size: 15px; }
-.tier-chip {
-  font-family: var(--mono); font-size: 9px; font-weight: 600;
-  letter-spacing: .1em; text-transform: uppercase;
-  color: var(--tier);
-  border: 1px solid color-mix(in srgb, var(--tier) 38%, transparent);
-  padding: 2px 7px; border-radius: 4px;
-}
-.voice-chip {
-  font-family: var(--mono); font-size: 9px; font-weight: 600;
-  letter-spacing: .1em; text-transform: uppercase;
-  color: #a78bfa;
-  border: 1px solid rgba(167,139,250,.3);
-  padding: 2px 7px; border-radius: 4px;
-}
-.tag-row { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
-.tag {
-  font-family: var(--mono); font-size: 10px; color: var(--muted);
-  background: var(--surface-2); border: 1px solid var(--border);
-  padding: 2px 7px; border-radius: 4px;
-}
-
-/* Handle */
-.handle-row {
-  margin-top: 12px;
-  display: flex; align-items: center; gap: 6px;
-}
-.at-sign { font-family: var(--mono); font-size: 12px; color: var(--faint); }
-.handle-input {
-  flex: 1; background: var(--surface-2); border: 1px solid var(--border);
-  color: var(--text); font-family: var(--mono); font-size: 12px;
-  padding: 6px 9px; border-radius: 5px; outline: none;
-  transition: border-color .15s;
-}
-.handle-input:focus { border-color: var(--tier); }
-.handle-input::placeholder { color: var(--faint); }
-.saved-tick {
-  font-family: var(--mono); font-size: 10px; color: var(--serious);
-  opacity: 0; transition: opacity .2s; white-space: nowrap;
-}
-.saved-tick.show { opacity: 1; }
-
-/* ── Example tweet ── */
-.example-wrap { padding: 0 12px 12px; }
-.example-block {
-  border: 1px solid var(--border);
-  border-radius: 7px; padding: 10px 12px;
-  background: color-mix(in srgb, var(--tier) 5%, var(--surface-2));
-}
-.eyebrow {
-  font-family: var(--mono); font-size: 9px; font-weight: 600;
-  letter-spacing: .12em; text-transform: uppercase;
-  color: var(--faint); margin-bottom: 6px;
-}
-.example-text {
-  font-family: var(--mono); font-size: 12px; font-style: italic;
-  color: var(--muted); line-height: 1.55;
-}
-
-/* ── Slider ── */
-.slider-section { padding: 4px 16px 14px; }
-.slider-header {
-  display: flex; justify-content: space-between; align-items: baseline;
-  margin-bottom: 9px;
-}
-.slider-label {
-  font-family: var(--mono); font-size: 9px; font-weight: 600;
-  letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
-}
-.gen-count {
-  font-family: var(--mono); font-size: 13px; font-weight: 600;
-  color: var(--tier); min-width: 32px; text-align: right;
-  transition: color .15s;
-}
-.gen-count.is-zero { color: var(--faint); }
-
-input[type="range"].gen-slider {
-  -webkit-appearance: none; appearance: none;
-  display: block; width: 100%; height: 2px;
-  border-radius: 1px; outline: none; cursor: pointer;
-  background: linear-gradient(
-    to right,
-    var(--tier) 0%,
-    var(--tier) var(--fill, 75%),
-    var(--border-2) var(--fill, 75%),
-    var(--border-2) 100%
-  );
-  transition: background .08s;
-}
-input[type="range"].gen-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px; height: 14px; border-radius: 50%;
-  background: var(--tier);
-  border: 2px solid var(--surface);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tier) 55%, transparent);
-  cursor: pointer; transition: transform .12s;
-}
-input[type="range"].gen-slider::-webkit-slider-thumb:hover { transform: scale(1.3); }
-input[type="range"].gen-slider::-moz-range-thumb {
-  width: 14px; height: 14px; border-radius: 50%;
-  background: var(--tier);
-  border: 2px solid var(--surface); cursor: pointer;
-}
-
-.slider-ticks {
-  display: flex; justify-content: space-between;
-  margin-top: 6px; padding: 0 1px;
-}
-.slider-ticks span {
-  font-family: var(--mono); font-size: 9px; color: var(--faint);
-  width: 20px; text-align: center;
-}
-
-/* ── Divider ── */
-.card-divider { height: 1px; background: var(--border); margin: 0 12px 2px; }
-
-/* ── Drafts ── */
-.drafts-section { padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-
-.draft-card {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 7px; padding: 11px 12px 9px;
-}
-.draft-text {
-  font-family: var(--mono); font-size: 13px;
-  line-height: 1.55; white-space: pre-wrap; word-break: break-word;
-  color: var(--text); margin-bottom: 8px;
-}
-.draft-foot {
-  display: flex; align-items: center; justify-content: space-between;
-}
-.char-count { font-family: var(--mono); font-size: 10px; color: var(--faint); }
-.char-count.over { color: var(--danger); font-weight: 600; }
-.copy-btn {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
-  color: var(--muted); background: transparent;
-  border: 1px solid var(--border); border-radius: 5px;
-  padding: 4px 10px; cursor: pointer;
-  transition: color .12s, border-color .12s;
-}
-.copy-btn:hover { color: var(--text); border-color: var(--border-2); }
-.copy-btn.done {
-  color: var(--serious);
-  border-color: color-mix(in srgb, var(--serious) 40%, transparent);
-}
-
-.regen-btn {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
-  letter-spacing: .04em; color: var(--muted); background: transparent;
-  border: 1px solid var(--border); border-radius: 5px;
-  padding: 4px 9px; cursor: pointer; margin-top: 8px; align-self: flex-end;
-  transition: color .12s, border-color .12s;
-}
-.regen-btn:hover { color: var(--tier); border-color: var(--tier); }
-.regen-btn:disabled { opacity: .4; cursor: wait; }
-
-.no-drafts {
-  font-family: var(--mono); font-size: 11px; color: var(--faint);
-  padding: 14px 6px; text-align: center;
-}
-
-/* ── Blank state ── */
-.blank { text-align: center; padding: 80px 20px; color: var(--muted); }
-.blank h2 {
-  font-family: var(--sans); font-size: 20px; font-weight: 600;
-  color: var(--text); margin-bottom: 8px;
-}
-.blank p { font-family: var(--mono); font-size: 12px; }
-
-/* ── Toast ── */
-.toast {
-  position: fixed; bottom: 22px; left: 50%;
-  transform: translateX(-50%) translateY(12px);
-  background: var(--text); color: var(--bg);
-  font-family: var(--mono); font-weight: 600; font-size: 12px;
-  padding: 8px 16px; border-radius: 6px;
-  opacity: 0; pointer-events: none;
-  transition: opacity .18s, transform .18s;
-}
-.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-@media (max-width: 640px) {
-  .header-inner { padding: 12px 16px; }
-  main { padding: 16px 16px 60px; }
-  .grid { grid-template-columns: 1fr; }
-}
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 
 <header>
   <div class="header-inner">
     <div>
-      <div class="logo"><span class="slash">//</span> Draft Desk</div>
+      <div class="logo"><span class="slash">/</span> Draft Desk</div>
       <div class="meta">
         {% if ran_at %}last run {{ ran_at }}{% else %}no run yet{% endif %}
         &middot; <span class="prov">{{ provider or "anthropic" }}</span>
         &middot; nothing auto-posts
       </div>
     </div>
-    <button class="run-btn" id="runBtn" onclick="runEngine()">
-      Generate (<span id="activeCount">{{ personas|length }}</span>)
-    </button>
+    <div class="header-actions">
+      <a class="nav-link" href="/history">History</a>
+      <button class="run-btn" id="runBtn" onclick="runEngine()">
+        Generate (<span id="activeCount">{{ personas|length }}</span>)
+      </button>
+    </div>
   </div>
   <div class="spectrum">
     <span class="spectrum-label">SERIOUS</span>
@@ -366,20 +53,25 @@ input[type="range"].gen-slider::-moz-range-thumb {
 
       <!-- Head -->
       <div class="card-head">
-        <div class="persona-row">
-          <span class="persona-name">{{ p.name }}</span>
-          <span class="tier-chip">{{ p.tier }}</span>
-          {% if p.voice_only %}<span class="voice-chip">voice only</span>{% endif %}
+        <div class="head-top">
+          <div class="avatar">{{ p.name[0] }}</div>
+          <div class="who">
+            <div class="persona-row">
+              <span class="persona-name">{{ p.name }}</span>
+              <span class="tier-chip">{{ p.tier }}</span>
+              {% if p.voice_only %}<span class="voice-chip">voice only</span>{% endif %}
+            </div>
+            <div class="handle-row">
+              <span class="at-sign">@</span>
+              <input class="handle-input" value="{{ p.handle }}"
+                     placeholder="set handle" data-pid="{{ p.id }}"
+                     onblur="saveHandle(this)">
+              <span class="saved-tick">saved</span>
+            </div>
+          </div>
         </div>
         <div class="tag-row">
           {% for t in p.tags %}<span class="tag">{{ t }}</span>{% endfor %}
-        </div>
-        <div class="handle-row">
-          <span class="at-sign">@</span>
-          <input class="handle-input" value="{{ p.handle }}"
-                 placeholder="set handle" data-pid="{{ p.id }}"
-                 onblur="saveHandle(this)">
-          <span class="saved-tick">saved</span>
         </div>
       </div>
 
@@ -408,7 +100,7 @@ input[type="range"].gen-slider::-moz-range-thumb {
       </div>
 
       <!-- Regen -->
-      <div style="padding: 0 16px 12px; display:flex; justify-content:flex-end;">
+      <div class="regen-row">
         <button class="regen-btn" id="regen-{{ p.id }}"
                 onclick="regenPersona('{{ p.id }}')">↺ regen</button>
       </div>
@@ -420,14 +112,26 @@ input[type="range"].gen-slider::-moz-range-thumb {
       <div class="drafts-section">
         {% if posts %}
           {% for post in posts %}
+          {% set parts = post.split('\n---\n') %}
           <div class="draft-card">
-            <div class="draft-text">{{ post }}</div>
-            <div class="draft-foot">
-              <span class="char-count{% if post|length > 280 %} over{% endif %}">
-                {{ post|length }}/280
-              </span>
-              <button class="copy-btn" onclick="copyPost(this)">Copy</button>
-            </div>
+            {% if parts|length == 2 %}
+              <div class="draft-source">{{ parts[0] }}</div>
+              <div class="draft-text">{{ parts[1] }}</div>
+              <div class="draft-foot">
+                <span class="char-count{% if parts[1]|length > 280 %} over{% endif %}">
+                  {{ parts[1]|length }}/280
+                </span>
+                <button class="copy-btn" onclick="copyPost(this)">Copy</button>
+              </div>
+            {% else %}
+              <div class="draft-text">{{ post }}</div>
+              <div class="draft-foot">
+                <span class="char-count{% if post|length > 280 %} over{% endif %}">
+                  {{ post|length }}/280
+                </span>
+                <button class="copy-btn" onclick="copyPost(this)">Copy</button>
+              </div>
+            {% endif %}
           </div>
           {% endfor %}
         {% else %}
@@ -444,9 +148,25 @@ input[type="range"].gen-slider::-moz-range-thumb {
 <div class="toast" id="toast"></div>
 
 <script>
+function linkifySource(s) {
+  const esc = s.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  // @handle [tweet_url]: text  →  linked handle + "↗" tweet link
+  return esc.replace(/@([A-Za-z0-9_]+) \[(https?:\/\/[^\]]+)\]/g,
+    (_, h, url) =>
+      `<a href="https://x.com/${h}" target="_blank" style="color:var(--accent);text-decoration:none">@${h}</a>` +
+      ` <a href="${url}" target="_blank" style="color:var(--faint);text-decoration:none" title="view tweet">↗</a>`
+  // fallback: plain @handle with no url bracket
+  ).replace(/@([A-Za-z0-9_]+)/g,
+    (_, h) => `<a href="https://x.com/${h}" target="_blank" style="color:var(--accent);text-decoration:none">@${h}</a>`
+  );
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.gen-slider').forEach(s => _applySlider(s));
   _syncCount();
+  document.querySelectorAll('.draft-source').forEach(el => {
+    el.innerHTML = linkifySource(el.textContent);
+  });
 });
 
 function _applySlider(input) {
@@ -532,14 +252,28 @@ function _renderDrafts(pid, posts) {
     section.innerHTML = '<div class="no-drafts">— no output —</div>';
     return;
   }
-  section.innerHTML = posts.map(post => `
-    <div class="draft-card">
-      <div class="draft-text">${post.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+  section.innerHTML = posts.map(post => {
+    const esc = s => s.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const parts = post.split('\n---\n');
+    if (parts.length === 2) {
+      const reply = parts[1];
+      return `<div class="draft-card">
+        <div class="draft-source">${linkifySource(parts[0])}</div>
+        <div class="draft-text">${esc(reply)}</div>
+        <div class="draft-foot">
+          <span class="char-count${reply.length > 280 ? ' over' : ''}">${reply.length}/280</span>
+          <button class="copy-btn" onclick="copyPost(this)">Copy</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="draft-card">
+      <div class="draft-text">${esc(post)}</div>
       <div class="draft-foot">
         <span class="char-count${post.length > 280 ? ' over' : ''}">${post.length}/280</span>
         <button class="copy-btn" onclick="copyPost(this)">Copy</button>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 
   // update last-run example block if present
   const example = document.querySelector(`#card-${pid} .example-text`);

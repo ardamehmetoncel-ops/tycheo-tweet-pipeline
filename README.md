@@ -391,10 +391,10 @@ python run.py
 The terminal will print:
 ```
 Draft Desk: 10 personas, N sources, provider=ollama
-Open http://127.0.0.1:5000
+Open http://127.0.0.1:5050
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
+Open [http://127.0.0.1:5050](http://127.0.0.1:5050) in your browser.
 
 ---
 
@@ -556,8 +556,9 @@ Check the terminal running `run.py` — the full error and traceback are printed
 there. Common causes: LLM API key missing/invalid, Ollama not running, no
 classified sources.
 
-**Port 5000 already in use**
-Another process is on port 5000. Either stop it or change the port in `run.py`:
+**Port 5050 already in use**
+Another process is on port 5050. Either stop it or change the port in `run.py`:
 ```python
-app.run(host="127.0.0.1", port=5001, debug=False)
+app.run(host="127.0.0.1", port=5051, debug=False)
 ```
+(macOS note: ports 5000 and 7000 are taken by AirPlay Receiver — avoid those.)

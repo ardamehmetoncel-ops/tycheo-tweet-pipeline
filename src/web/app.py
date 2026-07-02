@@ -4,14 +4,16 @@ Persona cards showing this run's candidates: read, copy, post manually elsewhere
 Each card has an editable @handle that persists to config/handles.yaml.
 No auto-posting, no scheduling, no X write integration.
 
-Run:  python -m src.web.app   ->  http://127.0.0.1:5000
+Run:  python -m src.web.app   ->  http://127.0.0.1:5050
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
+import os
+import re
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request
 
 from src import cache
 from src.config import load_config, save_persona_handle, CACHE_DIR
@@ -65,6 +67,63 @@ def index():
                            n_default=n_default)
 
 
+# Batch files are named by run_batch's timestamp format: YYYY-MM-DD_HH-MM-SS.json
+_BATCH_NAME = re.compile(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}")
+
+
+@app.route("/history")
+def history():
+    runs = []
+    if _BATCHES_DIR.exists():
+        for f in sorted(_BATCHES_DIR.glob("*.json"), reverse=True):
+            try:
+                data = json.loads(f.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                continue
+            batch = data.get("batch", {})
+            runs.append({
+                "name": f.stem,
+                "ran_at": data.get("ran_at", f.stem),
+                "personas": sum(1 for posts in batch.values() if posts),
+                "drafts": sum(len(posts) for posts in batch.values()),
+            })
+    return render_template("history.html", runs=runs)
+
+
+@app.route("/history/<name>")
+def history_batch(name: str):
+    if not _BATCH_NAME.fullmatch(name):
+        abort(404)
+    path = _BATCHES_DIR / f"{name}.json"
+    if not path.exists():
+        abort(404)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        abort(404)
+    batch = data.get("batch", {})
+
+    cfg = load_config()
+    known = {p["id"]: p for p in _personas_view(cfg)}
+    cards = []
+    for pid, posts in batch.items():
+        if not posts:
+            continue
+        p = known.get(pid)
+        cards.append({
+            "name": p["name"] if p else pid,
+            "handle": p["handle"] if p else "",
+            "tier": p["tier"] if p else "middle",
+            "voice_only": p["voice_only"] if p else False,
+            "posts": posts,
+        })
+    cards.sort(key=lambda c: (_TIER_ORDER.get(c["tier"], 1), c["name"]))
+    return render_template("batch.html",
+                           name=name,
+                           ran_at=data.get("ran_at", name),
+                           cards=cards)
+
+
 @app.route("/run", methods=["POST"])
 def run():
     data = request.get_json(force=True) or {}
@@ -75,10 +134,14 @@ def run():
         batch = run_batch(cfg, persona_counts=counts if counts else None)
     except Exception as e:
         return jsonify({"error": f"{type(e).__name__}: {e}"}), 500
-    # preserve previous drafts for personas skipped this run
-    for pid, n in counts.items():
-        if n == 0 and pid in prev_batch:
-            batch[pid] = prev_batch[pid]
+    # Keep previous drafts for any persona not actively generated this run:
+    # skipped (n=0) personas, and — on a single-persona regen — every other persona.
+    if counts:
+        merged = dict(prev_batch)
+        for pid, n in counts.items():
+            if n > 0:
+                merged[pid] = batch.get(pid, [])
+        batch = merged
     ran_at = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     payload = {"ran_at": ran_at, "batch": batch}
     cache.save(_LAST_BATCH, payload)
@@ -100,4 +163,5 @@ def handle():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    # Debugger off by default (it exposes an RCE console); opt in with FLASK_DEBUG=1.
+    app.run(host="127.0.0.1", port=5050, debug=os.getenv("FLASK_DEBUG") == "1")
