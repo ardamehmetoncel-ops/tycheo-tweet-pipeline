@@ -168,12 +168,22 @@ def generate(provider, system: str, user: str, n: int, *,
             return posts[:n]
     except Exception:
         pass
-    # fallback: independent single completions — replace multi-tweet instruction with single
+    # fallback: independent single completions. Nudge each call toward a different
+    # numbered market (if any) and bump temperature slightly per call, so low-temp
+    # personas don't return near-identical candidates or all pick market [1].
     single_user = re.sub(r'\nWrite \d+ candidate tweets[^\n]*',
-                         '\nWrite 1 candidate tweet in your persona\'s voice.',
+                         "\nWrite 1 candidate tweet in your persona's voice.",
                          user)
-    return [_clean(provider.complete(system, single_user, max_tokens=max_tokens,
-                                     temperature=temperature)) for _ in range(n)]
+    market_nums = re.findall(r'\n\s*\[(\d+)\]', user)   # from the numbered market listing
+    out: list[str] = []
+    for i in range(n):
+        u = single_user
+        if market_nums:
+            u += f"\nUse market [{market_nums[i % len(market_nums)]}] specifically — not any other."
+        temp = min(1.0, temperature + 0.08 * i)
+        out.append(_clean(provider.complete(system, u, max_tokens=max_tokens,
+                                            temperature=temp)))
+    return out
 
 
 # -- shared helper ----------------------------------------------------------

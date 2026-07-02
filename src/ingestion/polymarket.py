@@ -29,6 +29,7 @@ CLOB_BASE = "https://clob.polymarket.com"
 _UA = {"User-Agent": "tweet-engine/0.1"}          # docs recommend sending a UA
 _SNAPSHOT = CACHE_DIR / "polymarket_snapshot.json"
 _MARKETS_CACHE = CACHE_DIR / "polymarket_markets.json"
+_MOVEMENT_CACHE = CACHE_DIR / "polymarket_movement.json"
 
 
 # -- normalized model -------------------------------------------------------
@@ -170,17 +171,48 @@ def window_movement(token_id: str, *, interval: str = "1d",
 
 
 def add_movement(markets: list[Market], *, interval: str = "1d",
-                 fidelity: int = 60, pause: float = 0.15) -> None:
-    """Attach CLOB window movement to each market's first (index-0) outcome."""
+                 fidelity: int = 60, pause: float = 0.15,
+                 cache_ttl_seconds: float = 0) -> None:
+    """Attach CLOB window movement to each market's first (index-0) outcome.
+
+    Movement per token (keyed by token+interval+fidelity) is cached for
+    cache_ttl_seconds, so repeated runs within the window skip the CLOB calls
+    and the associated throttle sleeps. cache_ttl_seconds<=0 disables the cache.
+    """
+    now = time.time()
+    cache: dict = {}
+    if cache_ttl_seconds > 0 and _MOVEMENT_CACHE.exists():
+        try:
+            cache = json.loads(_MOVEMENT_CACHE.read_text())
+        except (json.JSONDecodeError, OSError):
+            cache = {}
+    updated = False
     for m in markets:
         if not m.clob_token_ids:
+            continue
+        key = f"{m.clob_token_ids[0]}:{interval}:{fidelity}"
+        entry = cache.get(key)
+        if (cache_ttl_seconds > 0 and entry
+                and now - entry.get("ts", 0) < cache_ttl_seconds):
+            m.movement = entry["movement"]
             continue
         try:
             m.movement = window_movement(m.clob_token_ids[0],
                                          interval=interval, fidelity=fidelity)
         except requests.RequestException:
             m.movement = {"available": False}
+        if cache_ttl_seconds > 0:
+            cache[key] = {"movement": m.movement, "ts": now}
+            updated = True
         time.sleep(pause)        # be polite to the Cloudflare-throttled endpoint
+    if updated:
+        # prune stale entries so the file stays bounded as markets churn
+        fresh = {k: v for k, v in cache.items()
+                 if now - v.get("ts", 0) < cache_ttl_seconds}
+        try:
+            _MOVEMENT_CACHE.write_text(json.dumps(fresh))
+        except OSError:
+            pass
 
 
 # -- run-over-run snapshot diff (delta since last run) ----------------------

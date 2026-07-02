@@ -15,6 +15,7 @@ Run order:
 from __future__ import annotations
 
 import datetime as dt
+import random
 
 from src import cache
 from src.config import CACHE_DIR
@@ -31,26 +32,45 @@ _SYSTEM = (
 )
 
 
+_TAG_DESCRIPTIONS = {
+    "news":     "breaking news aggregator or alert account — posts factual updates, not opinions (shared info pool, feeds ALL personas)",
+    "general":  "broad mixed topics with no clear speciality (shared info pool, feeds ALL personas)",
+    "politics": "political opinions, commentary, partisan takes, hot takes on current events — has a clear POV",
+    "quant":    "quantitative analysis, statistics, probability, data-driven predictions",
+    "macro":    "macroeconomics, financial markets, monetary policy, global finance",
+    "football": "soccer/football coverage, match commentary, sports takes",
+    "crypto":   "cryptocurrency, blockchain, DeFi, NFTs, on-chain activity",
+}
+
+
 def _prompt(handle: str, texts: list[str], tiers: list[str], topics: list[str]) -> str:
     sample = "\n".join(f"- {t}" for t in texts)
+    tag_guide = "\n".join(f"  - {t}: {_TAG_DESCRIPTIONS.get(t, t)}" for t in topics)
     return (
         f"Account: @{handle}\n\nRecent posts:\n{sample}\n\n"
         f"Assign:\n"
         f"1. tier: exactly one of {tiers} "
         f"(serious = analytical/precise; middle = explanatory/mixed; "
         f"degen = meme/hype/banter).\n"
-        f"2. tags: one or more of {topics} describing subject matter.\n\n"
+        f"2. tags: one or more from the list below — pick the best fit(s).\n"
+        f"   IMPORTANT: use 'news' only for pure news aggregators/alert bots with no opinion. "
+        f"Use 'politics' for accounts that have a political POV or post takes. "
+        f"Do not assign both 'news' and 'politics' to the same account.\n"
+        f"{tag_guide}\n\n"
         f'Return JSON: {{"tier": "...", "tags": ["...", "..."]}}'
     )
 
 
-def _load_tweet_cache(handle: str, ttl: float) -> list[str]:
-    """Read tweet texts for a handle from the tweet file cache."""
+def _load_tweet_cache(handle: str, ttl: float, sample: int = 15) -> list[str]:
+    """Read tweet texts for a handle from the tweet file cache, random sample."""
     path = _TWEET_CACHE_DIR / f"{handle}.json"
     data = cache.load_if_fresh(path, ttl)
     if not data:
         return []
-    return [t["text"] for t in data if t.get("text")]
+    texts = [t["text"] for t in data if t.get("text")]
+    if len(texts) <= sample:
+        return texts
+    return random.sample(texts, sample)
 
 
 def classify_handle(handle: str, texts: list[str], provider, cfg: dict) -> dict:

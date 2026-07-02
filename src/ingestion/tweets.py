@@ -134,36 +134,53 @@ class UnofficialXSource:
 
 # -- cache wrapper for network sources --------------------------------------
 class CachedSource:
-    """Wraps a network source with a per-handle TTL JSON cache (cost control)."""
+    """Wraps a network source with a per-handle TTL JSON cache (cost control).
 
-    def __init__(self, inner: TweetSource, ttl_seconds: float):
+    cache_only=True never touches the network: a cold or expired handle returns
+    [] (with a one-time warning) instead of live-fetching. The generation path
+    uses this so a batch stays fast and predictable — populate the cache first
+    with `python -m src.ingestion.fetch_handles`.
+    """
+
+    def __init__(self, inner: TweetSource, ttl_seconds: float, *,
+                 cache_only: bool = False):
         self.inner = inner
         self.ttl = ttl_seconds
         self.name = inner.name
+        self.cache_only = cache_only
+        self._warned: set[str] = set()
 
     def fetch(self, handle: str, limit: int) -> list[dict]:
         path = _TWEET_CACHE_DIR / f"{_norm(handle)}.json"
         cached = cache.load_if_fresh(path, self.ttl)
         if cached is not None:
             return cached[:limit]
+        if self.cache_only:
+            h = _norm(handle)
+            if h not in self._warned:
+                self._warned.add(h)
+                print(f"[cache] {h}: no fresh tweets — run src.ingestion.fetch_handles")
+            return []
         fresh = self.inner.fetch(handle, limit)
         cache.save(path, fresh)
         return fresh
 
 
 # -- factory + batch helper -------------------------------------------------
-def get_source(cfg: dict) -> TweetSource:
+def get_source(cfg: dict, *, cache_only: bool = False) -> TweetSource:
     ts = cfg["settings"].get("tweet_source", {})
     adapter = ts.get("adapter", "curated")
     if adapter == "curated":
         return CuratedSource()                          # local file; no caching
     if adapter == "official_x":
         ttl = ts.get("cache_ttl_hours", 24) * 3600
-        return CachedSource(OfficialXSource(cfg["secrets"].get("x_bearer")), ttl)
+        return CachedSource(OfficialXSource(cfg["secrets"].get("x_bearer")), ttl,
+                            cache_only=cache_only)
     if adapter == "unofficial_x":
         ttl = ts.get("cache_ttl_hours", 24) * 3600
         return CachedSource(
-            UnofficialXSource(cfg["secrets"].get("twitterapi_io")), ttl)
+            UnofficialXSource(cfg["secrets"].get("twitterapi_io")), ttl,
+            cache_only=cache_only)
     raise ValueError(
         f"unknown tweet_source.adapter: {adapter!r} (curated | official_x | unofficial_x)")
 
@@ -182,16 +199,26 @@ def fetch_for_handles(cfg: dict,
             continue
         if delay and i > 0:
             time.sleep(delay)
-        try:
-            tweets = src.fetch(h, limit)
+        tweets = []
+        last_err = None
+        for attempt in range(2):
+            try:
+                tweets = src.fetch(h, limit)
+                break
+            except Exception as e:
+                last_err = e
+                if attempt == 0:
+                    print(f"[fetch] {h}: failed, retrying in 10s — {e}")
+                    time.sleep(10)
+        if tweets:
             out[_norm(h)] = tweets
-            if tweets:
-                print(f"[fetch] {h}: fetched {len(tweets)} tweets")
-            else:
-                print(f"[fetch] {h}: no tweets returned")
-        except Exception as e:        # one bad handle shouldn't kill the whole batch
+            print(f"[fetch] {h}: fetched {len(tweets)} tweets")
+        elif last_err is not None:
             out[_norm(h)] = []
-            print(f"[fetch] {h}: failed — {e}")
+            print(f"[fetch] {h}: failed after retry — {last_err}")
+        else:
+            out[_norm(h)] = []
+            print(f"[fetch] {h}: no tweets returned")
     return out
 
 

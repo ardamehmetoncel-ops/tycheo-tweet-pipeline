@@ -13,19 +13,20 @@ from src.ingestion import tweets as tw
 _TWEET_CACHE_DIR = CACHE_DIR / "tweets"
 
 
-def _is_cached(handle: str, ttl: float) -> bool:
+def _is_cached(handle: str, ttl: float, min_count: int = 0) -> bool:
     path = _TWEET_CACHE_DIR / f"{handle}.json"
     data = cache_mod.load_if_fresh(path, ttl)
-    return data is not None and len(data) > 0
+    return data is not None and len(data) >= max(1, min_count)
 
 
 def fetch_all(cfg: dict) -> dict[str, list[dict]]:
     ts = cfg["settings"].get("tweet_source", {})
     ttl = ts.get("cache_ttl_hours", 24) * 3600
+    limit = ts.get("per_account_limit", 30)
     handles = [tw._norm(h) for h in cfg["sources"] if h]
 
-    already = [h for h in handles if _is_cached(h, ttl)]
-    todo = [h for h in handles if not _is_cached(h, ttl)]
+    already = [h for h in handles if _is_cached(h, ttl, min_count=limit)]
+    todo = [h for h in handles if not _is_cached(h, ttl, min_count=limit)]
 
     if already:
         print(f"[fetch] already cached ({len(already)}): {', '.join(already)}")
