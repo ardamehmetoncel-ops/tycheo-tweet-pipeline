@@ -37,6 +37,7 @@ def load_config() -> dict:
             "xai": os.getenv("XAI_API_KEY"),
             "x_bearer": os.getenv("X_BEARER_TOKEN"),
             "ollama_host": os.getenv("OLLAMA_HOST", "http://localhost:11434"),
+            "sorsa": os.getenv("SORSA_API_KEY"),
             "twitterapi_io": os.getenv("TWITTERAPI_IO_KEY"),
         },
     }
