@@ -3,6 +3,7 @@
 Adapters:
   CuratedSource     -> example tweets you provide in data/curated_tweets.yaml (no network)
   OfficialXSource   -> X API v2 (needs X_BEARER_TOKEN); network calls are cached
+  SorsaSource       -> read-only public posts (tweet_source.adapter=sorsa, SORSA_API_KEY)
   UnofficialXSource -> twitterapi.io proxy (needs TWITTERAPI_IO_KEY; violates X ToS)
 
 The TweetSource Protocol stays open if you add your own adapter.
@@ -132,6 +133,52 @@ class UnofficialXSource:
         return out
 
 
+class SorsaSource:
+    """Fetch public posts with a budget of one page per 20 requested items."""
+    name = "sorsa"
+
+    def __init__(self, api_key: str | None):
+        self.api_key = (api_key or "").strip()
+
+    def fetch(self, handle: str, limit: int) -> list[dict]:
+        username = _norm(handle)
+        if not username or limit <= 0:
+            return []
+        if not self.api_key:
+            raise RuntimeError("SORSA_API_KEY not set (tweet_source.adapter=sorsa)")
+        body = {"username": username, "with_replies": False}
+        out, seen_ids, cursors = [], set(), set()
+        for _ in range((limit + 19) // 20):
+            response = requests.post(
+                "https://api.sorsa.io/v3/user-tweets",
+                headers={"ApiKey": self.api_key}, json=body,
+                timeout=30, allow_redirects=False,
+            )
+            response.raise_for_status()
+            if response.status_code != 200:
+                raise RuntimeError(f"Sorsa returned HTTP {response.status_code}")
+            data = response.json()
+            if not isinstance(data, dict) or not isinstance(data.get("tweets"), list):
+                raise ValueError("Sorsa response has no tweets array")
+            for post in data["tweets"]:
+                if not isinstance(post, dict) or post.get("is_reply") or post.get("retweeted_status"):
+                    continue
+                text, post_id = post.get("full_text"), str(post.get("id") or "")
+                if not isinstance(text, str) or not text.strip() or not post_id or post_id in seen_ids:
+                    continue
+                seen_ids.add(post_id)
+                out.append({"id": post_id, "text": text, "created_at": post.get("created_at"),
+                            "handle": username, "source": self.name})
+                if len(out) == limit:
+                    return out
+            cursor = data.get("next_cursor")
+            if not isinstance(cursor, str) or not cursor or cursor in cursors:
+                break
+            cursors.add(cursor)
+            body = {**body, "next_cursor": cursor}
+        return out
+
+
 # -- cache wrapper for network sources --------------------------------------
 class CachedSource:
     """Wraps a network source with a per-handle TTL JSON cache (cost control).
@@ -176,13 +223,17 @@ def get_source(cfg: dict, *, cache_only: bool = False) -> TweetSource:
         ttl = ts.get("cache_ttl_hours", 24) * 3600
         return CachedSource(OfficialXSource(cfg["secrets"].get("x_bearer")), ttl,
                             cache_only=cache_only)
+    if adapter == "sorsa":
+        ttl = ts.get("cache_ttl_hours", 24) * 3600
+        return CachedSource(SorsaSource(cfg["secrets"].get("sorsa")), ttl,
+                            cache_only=cache_only)
     if adapter == "unofficial_x":
         ttl = ts.get("cache_ttl_hours", 24) * 3600
         return CachedSource(
             UnofficialXSource(cfg["secrets"].get("twitterapi_io")), ttl,
             cache_only=cache_only)
     raise ValueError(
-        f"unknown tweet_source.adapter: {adapter!r} (curated | official_x | unofficial_x)")
+        f"unknown tweet_source.adapter: {adapter!r} (curated | official_x | unofficial_x | sorsa)")
 
 
 def fetch_for_handles(cfg: dict,
